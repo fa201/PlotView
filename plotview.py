@@ -522,30 +522,38 @@ class Application(tk.Tk):
             elif 0 < len(self.work_dir) < (self.MAX_STR_CREATE_CURVE-3):
                 self.work_dir_txt.set(self.work_dir)
                 self.set_status('Working directory is set at:'+self.work_dir)
-            Curve.count = config.getint('session', 'curve count')
-            # Process Curve data
-            for i in range(1, Curve.count+1):
+            curve_count = config.getint('session', 'curve count')
+            curves = OrderedDict()
+            for i in range(1, curve_count+1):
                 if config.get(str(i), 'csv file path'):
-                    Curve.dic[str(i)] = Curve(config.get(str(i), 'csv file path'))
+                    curves[str(i)] = Curve(config.get(str(i), 'csv file path'))
                     # Since Curve.count is incremented after curve creation, it needs to be decremented.
                     Curve.count -= 1
-                    Curve.dic[str(i)].name = config.get(str(i), 'name')
-                    Curve.dic[str(i)].data_type['x_type'] = config.get(str(i), 'x data')
-                    Curve.dic[str(i)].data_type['y_type'] = config.get(str(i), 'y data')
-                    Curve.dic[str(i)].visibility = config.get(str(i), 'visibility')
-                    Curve.dic[str(i)].color = config.get(str(i), 'line color')
-                    Curve.dic[str(i)].width = config.get(str(i), 'line width')
-                    Curve.dic[str(i)].style = config.get(str(i), 'line style')
-                    Curve.dic[str(i)].x_offset = config.getfloat(str(i), 'offset in X')
-                    Curve.dic[str(i)].y_offset = config.getfloat(str(i), 'offset in Y')
-                    Curve.dic[str(i)].x_scale = config.getfloat(str(i), 'scale in X')
-                    Curve.dic[str(i)].y_scale = config.getfloat(str(i), 'scale in Y')
+                    curves[str(i)].name = config.get(str(i), 'name')
+                    curves[str(i)].data_type['x_type'] = config.get(str(i), 'x data')
+                    curves[str(i)].data_type['y_type'] = config.get(str(i), 'y data')
+                    curves[str(i)].visibility = config.get(str(i), 'visibility')
+                    curves[str(i)].color = config.get(str(i), 'line color')
+                    curves[str(i)].width = config.get(str(i), 'line width')
+                    curves[str(i)].style = config.get(str(i), 'line style')
+                    curves[str(i)].x_offset = config.getfloat(str(i), 'offset in X')
+                    curves[str(i)].y_offset = config.getfloat(str(i), 'offset in Y')
+                    curves[str(i)].x_scale = config.getfloat(str(i), 'scale in X')
+                    curves[str(i)].y_scale = config.getfloat(str(i), 'scale in Y')
                 else:
                     msg.showerror('Error', 'No CSV file were selected for curve'+str(i))
-            # Update curve ID list to be able to continue working on curves.
-            self.active_curve_combo['values'] = tuple(list(Curve.dic.keys()))
-            # Update curve list for Extrema
-            self.active_curve_combo2['values'] = tuple(list(Curve.dic.keys()))
+            # Replace the previous session, including when the new one is empty.
+            Curve.dic = curves
+            Curve.count = curve_count
+            self.selected_curve = None
+            for selector in (self.active_curve_combo, self.active_curve_combo2):
+                selector.set('')
+                selector['values'] = tuple(curves)
+            for field in (self.active_curve_name, self.active_curve_x_data,
+                          self.active_curve_y_data, self.selected_curve_name,
+                          self.extrema_x_min, self.extrema_x_max,
+                          self.extrema_y_min, self.extrema_y_max):
+                field.set('')
             # Update background color for plot
             self.update_plot_bg_color()
             self.set_status('Data in session file "PV_session.ini" are read.')
@@ -982,7 +990,7 @@ class Application(tk.Tk):
             Curve.dic[self.selected_curve].visibility = self.show_state.get()
             # 'plot_curves' should not be in try so that it is not launched in case of Exception.
             # This allows to have the warning message persistent in status bar.
-        except AttributeError:
+        except (AttributeError, KeyError):
             self.set_status('ERROR - There is no curve defined.')
 
     def change_curve_color(self, event):
@@ -993,7 +1001,7 @@ class Application(tk.Tk):
                             Curve.dic[str(self.selected_curve)].name +
                             ' is updated.'
                             )
-        except AttributeError:
+        except (AttributeError, KeyError):
             self.set_status('ERROR - There is no color defined.')
 
     def change_curve_style(self, event):
@@ -1004,7 +1012,7 @@ class Application(tk.Tk):
                             Curve.dic[str(self.selected_curve)].name +
                             ' is updated.'
                             )
-        except AttributeError:
+        except (AttributeError, KeyError):
             self.set_status('ERROR - There is no style defined.')
 
     def plot_tab(self):
